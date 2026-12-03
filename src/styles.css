@@ -21,7 +21,15 @@ body,
   overflow: hidden;
 }
 
-.map-app,
+.map-app {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 .map-canvas {
   position: absolute;
   inset: 0;

@@ -23,8 +23,8 @@ interface ClusterProperties {
 type TreeFeature = Feature<Point, TreeProperties>;
 type ClusterFeature = Feature<Point, ClusterProperties>;
 
-const INITIAL_CENTER: L.LatLngExpression = [20, 0];
-const INITIAL_ZOOM = 2;
+const INITIAL_CENTER: L.LatLngExpression = [47.3769, 8.5417];
+const INITIAL_ZOOM = 15;
 
 function makeMarkerIcon(): L.DivIcon {
   return L.divIcon({
@@ -93,11 +93,16 @@ export function MapCanvas({
     const renderOnZoom = () => renderMarkersRef.current();
     map.on('moveend', reportViewport);
     map.on('zoomend', renderOnZoom);
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize({ pan: false, debounceMoveend: true });
+    });
+    resizeObserver.observe(containerRef.current);
     map.whenReady(() => {
       reportViewport();
     });
 
     return () => {
+      resizeObserver.disconnect();
       map.off('moveend', reportViewport);
       map.off('zoomend', renderOnZoom);
       map.remove();

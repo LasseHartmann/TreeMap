@@ -2,7 +2,8 @@
 
 TreeMap is a full-screen interactive map showing the positions of trees mapped
 in OpenStreetMap. Pan and zoom the map to explore tree locations around the
-world.
+world. It opens near Zurich, where community-mapped tree points make a useful
+starting view.
 
 ## Run locally
 
@@ -19,10 +20,11 @@ Create a production build with `npm run build`; run the focused data tests with
 - The basemap uses OpenStreetMap tiles and includes visible OpenStreetMap
   contributor attribution.
 - Tree markers are OpenStreetMap nodes tagged `natural=tree`. Tree positions
-  are loaded from the public Overpass API for the current map viewport as you
-  zoom in and pan around. Queries start at zoom level 12 and are limited to
-  viewports up to 150 km²; dense tree markers are clustered until you zoom
-  closer. Only node coordinates are fetched.
+  are loaded from an Overpass API for the current map viewport as you zoom in
+  and pan around. Queries start at zoom level 12 and are limited to viewports
+  up to 150 km²; dense tree markers are clustered until you zoom closer. Only
+  node coordinates are fetched. The map uses a Swiss Overpass instance in
+  Switzerland and falls back across public global instances elsewhere.
 - OpenStreetMap tree coverage is volunteer-contributed and incomplete: the
   map cannot show every real-world tree, and a blank area does not mean there
   are no trees. The public Overpass and tile services have usage limits and

@@ -4,6 +4,28 @@ const METERS_PER_DEGREE = 111.32;
 export const MAX_QUERY_AREA_KM2 = 150;
 export const MIN_QUERY_ZOOM = 12;
 
+const SWISS_OVERPASS_ENDPOINT = 'https://overpass.osm.ch/api/interpreter';
+const GLOBAL_OVERPASS_ENDPOINTS = [
+  'https://maps.vk.com/osm/tools/overpass/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+];
+
+function isWithinSwissServiceBounds(bounds: MapBounds): boolean {
+  return (
+    bounds.south >= 45.7 &&
+    bounds.west >= 5.8 &&
+    bounds.north <= 47.9 &&
+    bounds.east <= 10.7
+  );
+}
+
+function getOverpassEndpoints(bounds: MapBounds): string[] {
+  return isWithinSwissServiceBounds(bounds)
+    ? [SWISS_OVERPASS_ENDPOINT, ...GLOBAL_OVERPASS_ENDPOINTS]
+    : GLOBAL_OVERPASS_ENDPOINTS;
+}
+
 export function getBoundsAreaKm2(bounds: MapBounds): number {
   const height = (bounds.north - bounds.south) * METERS_PER_DEGREE;
   const middleLatitude = ((bounds.north + bounds.south) / 2) * (Math.PI / 180);
@@ -85,26 +107,39 @@ export async function fetchTrees(
   bounds: MapBounds,
   signal: AbortSignal,
 ): Promise<TreeRecord[]> {
-  const response = await fetch('https://overpass-api.de/api/interpreter', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: new URLSearchParams({ data: buildTreeQuery(bounds) }),
-    signal,
-  });
+  let lastError: Error | undefined;
 
-  if (!response.ok) {
-    if (response.status === 429 || response.status === 502 || response.status === 504) {
-      throw new Error('The shared OpenStreetMap service is busy. Please try again shortly.');
+  for (const endpoint of getOverpassEndpoints(bounds)) {
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: new URLSearchParams({ data: buildTreeQuery(bounds) }),
+        signal,
+      });
+
+      if (!response.ok) {
+        if ([429, 502, 503, 504].includes(response.status)) {
+          lastError = new Error(`Overpass returned HTTP ${response.status}.`);
+          continue;
+        }
+        throw new Error(`Tree data could not be loaded (HTTP ${response.status}).`);
+      }
+
+      const payload: unknown = await response.json();
+      return parseTreeResponse(payload);
+    } catch (error: unknown) {
+      if (signal.aborted) throw error;
+      lastError =
+        error instanceof Error
+          ? error
+          : new Error('The OpenStreetMap service returned an unreadable response.');
     }
-    throw new Error(`Tree data could not be loaded (HTTP ${response.status}).`);
   }
 
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    throw new Error('The OpenStreetMap service returned an unreadable response.');
-  }
-
-  return parseTreeResponse(payload);
+  throw new Error(
+    lastError
+      ? 'Tree locations could not be loaded from the available OpenStreetMap services. Try again shortly.'
+      : 'The OpenStreetMap services are unavailable. Try again shortly.',
+  );
 }

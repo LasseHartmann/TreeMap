@@ -62,9 +62,44 @@ describe('OpenStreetMap tree queries', () => {
     expect(() => parseTreeResponse({})).toThrow('unexpected response');
   });
 
-  it('surfaces an overloaded shared service as a retryable error', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 502 })));
+  it('fails over when an Overpass service is unavailable', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 502 }))
+      .mockResolvedValueOnce(new Response('<html>service unavailable</html>', { status: 200 }))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ elements: [{ type: 'node', id: 42, lat: 51.5, lon: -0.12 }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ));
+    vi.stubGlobal('fetch', fetchMock);
+
     await expect(fetchTrees(smallBounds, new AbortController().signal))
-      .rejects.toThrow('shared OpenStreetMap service is busy');
+      .resolves.toEqual([{ id: 'node/42', latitude: 51.5, longitude: -0.12 }]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('uses the regional Swiss service for Swiss map views', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ elements: [] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchTrees({
+      south: 47.36,
+      west: 8.52,
+      north: 47.39,
+      east: 8.56,
+    }, new AbortController().signal);
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://overpass.osm.ch/api/interpreter');
+  });
+
+  it('reports a retryable error when every available service is busy', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('', { status: 502 })),
+    );
+    await expect(fetchTrees(smallBounds, new AbortController().signal))
+      .rejects.toThrow('Try again shortly');
   });
 });
