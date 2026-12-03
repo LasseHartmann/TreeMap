@@ -25,39 +25,37 @@ describe('OpenStreetMap tree queries', () => {
     expect(getBoundsAreaKm2(smallBounds)).toBeGreaterThan(0);
   });
 
-  it('queries only tree nodes inside the supplied viewport and caps the response', () => {
+  it('queries tree positions only within the supplied viewport', () => {
     const query = buildTreeQuery(smallBounds);
     expect(query).toContain('node["natural"="tree"]');
     expect(query).toContain('(51.5,-0.13,51.51,-0.11)');
-    expect(query).toContain('out body 1001');
+    expect(query).toContain('out skel;');
   });
 
-  it('maps valid tagged tree nodes and ignores incomplete elements', () => {
+  it('maps valid tree positions and ignores incomplete elements', () => {
     expect(parseTreeResponse({
       elements: [
-        {
-          type: 'node',
-          id: 42,
-          lat: 51.5,
-          lon: -0.12,
-          tags: { species: 'Quercus robur', leaf_cycle: 'deciduous' },
-        },
+        { type: 'node', id: 42, lat: 51.5, lon: -0.12 },
         { type: 'way', id: 43, tags: { natural: 'tree' } },
         { type: 'node', id: 44, lat: Number.NaN, lon: -0.1 },
         null,
-        { type: 'node', id: 45, lat: 51.5, lon: -0.1, tags: 'invalid' },
       ],
     })).toEqual([{
       id: 'node/42',
       latitude: 51.5,
       longitude: -0.12,
-      name: undefined,
-      species: 'Quercus robur',
-      genus: undefined,
-      height: undefined,
-      circumference: undefined,
-      leafCycle: 'deciduous',
     }]);
+  });
+
+  it('splits a viewport crossing the date line into valid OSM query boxes', () => {
+    const query = buildTreeQuery({
+      south: -1,
+      west: 179,
+      north: 1,
+      east: 181,
+    });
+    expect(query).toContain('(-1,179,1,180)');
+    expect(query).toContain('(-1,-180,1,-179)');
   });
 
   it('reports malformed service responses instead of treating them as empty data', () => {

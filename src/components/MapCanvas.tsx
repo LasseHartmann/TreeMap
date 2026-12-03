@@ -6,11 +6,7 @@ import type { MapBounds, TreeRecord } from '../types';
 
 interface MapCanvasProps {
   trees: TreeRecord[];
-  selectedTreeId?: string;
-  focusTree?: TreeRecord;
-  onSelectTree: (tree: TreeRecord) => void;
   onViewportChange: (bounds: MapBounds, zoom: number) => void;
-  onMapReady: (map: L.Map) => void;
 }
 
 interface TreeProperties {
@@ -27,15 +23,15 @@ interface ClusterProperties {
 type TreeFeature = Feature<Point, TreeProperties>;
 type ClusterFeature = Feature<Point, ClusterProperties>;
 
-const INITIAL_CENTER: L.LatLngExpression = [51.5072, -0.1276];
-const INITIAL_ZOOM = 13;
+const INITIAL_CENTER: L.LatLngExpression = [20, 0];
+const INITIAL_ZOOM = 2;
 
-function makeMarkerIcon(selected: boolean): L.DivIcon {
+function makeMarkerIcon(): L.DivIcon {
   return L.divIcon({
     className: 'tree-marker-wrap',
-    html: `<span class="tree-marker${selected ? ' tree-marker--selected' : ''}"></span>`,
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
+    html: '<span class="tree-marker"></span>',
+    iconSize: [12, 12],
+    iconAnchor: [6, 6],
   });
 }
 
@@ -50,23 +46,15 @@ function makeClusterIcon(count: number): L.DivIcon {
 
 export function MapCanvas({
   trees,
-  selectedTreeId,
-  focusTree,
-  onSelectTree,
   onViewportChange,
-  onMapReady,
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<L.LayerGroup | null>(null);
   const renderMarkersRef = useRef<() => void>(() => {});
   const onViewportChangeRef = useRef(onViewportChange);
-  const onMapReadyRef = useRef(onMapReady);
-  const onSelectTreeRef = useRef(onSelectTree);
 
   onViewportChangeRef.current = onViewportChange;
-  onMapReadyRef.current = onMapReady;
-  onSelectTreeRef.current = onSelectTree;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -74,7 +62,7 @@ export function MapCanvas({
     const map = L.map(containerRef.current, {
       zoomControl: false,
       preferCanvas: true,
-      minZoom: 3,
+      minZoom: 2,
       maxZoom: 19,
     }).setView(INITIAL_CENTER, INITIAL_ZOOM);
 
@@ -106,7 +94,6 @@ export function MapCanvas({
     map.on('moveend', reportViewport);
     map.on('zoomend', renderOnZoom);
     map.whenReady(() => {
-      onMapReadyRef.current(map);
       reportViewport();
     });
 
@@ -166,28 +153,16 @@ export function MapCanvas({
 
         const tree = (feature.properties as TreeProperties).tree;
         L.marker([tree.latitude, tree.longitude], {
-          icon: makeMarkerIcon(tree.id === selectedTreeId),
-          title: tree.name ?? tree.species ?? tree.genus ?? 'Mapped tree',
-          alt: tree.name ?? tree.species ?? tree.genus ?? 'Mapped tree',
-          keyboard: true,
-        })
-          .on('click', () => onSelectTreeRef.current(tree))
-          .addTo(markers);
+          icon: makeMarkerIcon(),
+          keyboard: false,
+          interactive: false,
+        }).addTo(markers);
       }
     };
 
     renderMarkersRef.current = renderMarkers;
     renderMarkers();
-  }, [trees, selectedTreeId]);
+  }, [trees]);
 
-  useEffect(() => {
-    if (!focusTree) return;
-    mapRef.current?.flyTo(
-      [focusTree.latitude, focusTree.longitude],
-      Math.max(mapRef.current.getZoom(), 16),
-      { duration: 0.45 },
-    );
-  }, [focusTree]);
-
-  return <div ref={containerRef} className="map-canvas" aria-label="Map of OpenStreetMap tree locations" />;
+  return <div ref={containerRef} className="map-canvas" role="application" aria-label="Interactive map of mapped tree locations" />;
 }

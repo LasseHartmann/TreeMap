@@ -3,17 +3,6 @@ import type { MapBounds, TreeRecord } from '../types';
 const METERS_PER_DEGREE = 111.32;
 export const MAX_QUERY_AREA_KM2 = 150;
 export const MIN_QUERY_ZOOM = 12;
-export const MAX_TREES_PER_QUERY = 1000;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readTag(tags: unknown, key: string): string | undefined {
-  if (!isRecord(tags)) return undefined;
-  const value = tags[key];
-  return typeof value === 'string' ? value : undefined;
-}
 
 export function getBoundsAreaKm2(bounds: MapBounds): number {
   const height = (bounds.north - bounds.south) * METERS_PER_DEGREE;
@@ -36,8 +25,24 @@ export function getQueryBlockReason(
 }
 
 export function buildTreeQuery(bounds: MapBounds): string {
-  const { south, west, north, east } = bounds;
-  return `[out:json][timeout:20];node["natural"="tree"](${south},${west},${north},${east});out body ${MAX_TREES_PER_QUERY + 1};`;
+  const longitudeSpan = bounds.east - bounds.west;
+  const west =
+    bounds.west >= -180 && bounds.west < 180
+      ? bounds.west
+      : ((bounds.west + 180) % 360 + 360) % 360 - 180;
+  const east = west + longitudeSpan;
+  const boxes =
+    east <= 180
+      ? [{ ...bounds, west, east }]
+      : [
+          { ...bounds, west, east: 180 },
+          { ...bounds, west: -180, east: east - 360 },
+        ];
+  const selectors = boxes
+    .map(({ south, west: boxWest, north, east: boxEast }) =>
+      `node["natural"="tree"](${south},${boxWest},${north},${boxEast});`)
+    .join('');
+  return `[out:json][timeout:20];(${selectors});out skel;`;
 }
 
 export function parseTreeResponse(payload: unknown): TreeRecord[] {
@@ -63,23 +68,15 @@ export function parseTreeResponse(payload: unknown): TreeRecord[] {
       !('lon' in element) ||
       typeof element.lon !== 'number' ||
       !Number.isFinite(element.lat) ||
-      !Number.isFinite(element.lon) ||
-      ('tags' in element && !isRecord(element.tags))
+      !Number.isFinite(element.lon)
     ) {
       return [];
     }
 
-    const tags = 'tags' in element ? element.tags : undefined;
     return [{
       id: `node/${element.id}`,
       latitude: element.lat,
       longitude: element.lon,
-      name: readTag(tags, 'name'),
-      species: readTag(tags, 'species'),
-      genus: readTag(tags, 'genus'),
-      height: readTag(tags, 'height'),
-      circumference: readTag(tags, 'circumference'),
-      leafCycle: readTag(tags, 'leaf_cycle'),
     }];
   });
 }
