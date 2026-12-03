@@ -73,12 +73,12 @@ body,
 
 .tree-marker {
   display: block;
-  width: 9px;
-  height: 9px;
-  border: 1px solid #f8f6e9;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
   border-radius: 50%;
-  background: #507644;
-  box-shadow: 0 0 0 1px rgba(45, 70, 38, 0.7), 0 1px 3px rgba(34, 52, 35, 0.35);
+  background: #e53935;
+  box-shadow: 0 0 0 1px rgba(125, 22, 18, 0.8), 0 1px 4px rgba(34, 35, 32, 0.45);
 }
 
 .tree-cluster {
@@ -88,8 +88,8 @@ body,
   place-items: center;
   border: 1px solid rgba(248, 247, 237, 0.95);
   border-radius: 50%;
-  background: rgba(82, 112, 69, 0.93);
-  box-shadow: 0 2px 7px rgba(34, 52, 35, 0.3), 0 0 0 4px rgba(109, 139, 90, 0.22);
+  background: rgba(211, 50, 45, 0.96);
+  box-shadow: 0 2px 7px rgba(67, 25, 23, 0.32), 0 0 0 4px rgba(224, 82, 73, 0.24);
   color: white;
   font-size: 10px;
   font-weight: 700;

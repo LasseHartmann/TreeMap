@@ -30,8 +30,8 @@ function makeMarkerIcon(): L.DivIcon {
   return L.divIcon({
     className: 'tree-marker-wrap',
     html: '<span class="tree-marker"></span>',
-    iconSize: [12, 12],
-    iconAnchor: [6, 6],
+    iconSize: [14, 14],
+    iconAnchor: [7, 7],
   });
 }
 
